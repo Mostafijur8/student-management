@@ -1,11 +1,14 @@
 'use client'; // এই ফাইলে React-এর client-side state ও event ব্যবহার হবে
 
 import { useEffect, useState, type FormEvent } from 'react'; // useState state রাখে; FormEvent form submit event-এর type
-import { getStudents } from '@/lib/studentApi'; // আলাদা API file থেকে সব student আনার GET function
+import { deleteStudent, getStudents } from '@/lib/studentApi'; // student list আনা এবং delete করার API function
 import type { Student, StudentForm } from '@/types/student'; // আলাদা ফাইলের form data type import করে
 
 export default function StudentDashboard() {
   const [students, setStudents] = useState<Student[]>([]);
+  const [isLoadingStudents, setIsLoadingStudents] = useState(true);
+  const [studentListError, setStudentListError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   // form-এর প্রতিটি input-এর বর্তমান মান এখানে রাখা হয়
   const [form, setForm] = useState<StudentForm>({ name: '', email: '', age: '', course: '' });
   const [successMessage, setSuccessMessage] = useState('');
@@ -15,12 +18,17 @@ export default function StudentDashboard() {
   useEffect(() => {
     getStudents() // GET /api/students call করে
       .then(setStudents) // পাওয়া list-টা students state-এ রাখে
-      .catch((error) => console.error('Error fetching students:', error)); // request ব্যর্থ হলে error দেখায়
+      .catch((error) => {
+        console.error('Error fetching students:', error);
+        setStudentListError('Could not load students. Check that the server is running.');
+      })
+      .finally(() => setIsLoadingStudents(false)); // request শেষ হলে loading indicator সরায়
   }, []); // খালি dependency list: component প্রথমবার load হলেই একবার চালাবে
 
   // form submit হলে API-তে student data পাঠায়
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); // submit-এর পর browser-কে page reload করা থেকে আটকায়
+    if (isSubmitting) return; // request চলার সময় দ্বিতীয়বার submit হতে দেয় না
     setErrorMessage(''); // নতুন submit-এর আগে আগের error message সরায়
 
     // List-এ একই email থাকলে POST request না পাঠিয়ে এখানেই থামায়
@@ -33,6 +41,8 @@ export default function StudentDashboard() {
     }
 
     // backend-এর student create endpoint-এ POST request পাঠায়
+    setIsSubmitting(true); // POST চলাকালে button disable করে
+    try {
     const response = await fetch('http://localhost:5000/api/students', {
       method: 'POST', // নতুন student তৈরি করার HTTP method
       headers: {
@@ -61,6 +71,32 @@ export default function StudentDashboard() {
       setErrorMessage('');
       setSuccessMessage('Student added successfully!');
       window.setTimeout(() => setSuccessMessage(''), 3000);
+    }
+    } catch (error) {
+      console.error('Error adding student:', error);
+      setErrorMessage('Could not connect to the server. Please try again.');
+    } finally {
+      setIsSubmitting(false); // request শেষ হলে button আবার চালু করে
+    }
+  }
+
+  // Confirmation নিয়ে backend-এ student delete করে এবং UI list update করে
+  async function handleDeleteStudent(id: string) {
+    if (!window.confirm('এই student-কে delete করবে?')) return;
+
+    setErrorMessage('');
+    try {
+      await deleteStudent(id);
+      setStudents((currentStudents) =>
+        currentStudents.filter((student) => student._id !== id),
+      );
+      setSuccessMessage('Student deleted successfully!');
+      window.setTimeout(() => setSuccessMessage(''), 3000);
+    } catch (error) {
+      console.error('Error deleting student:', error);
+      setErrorMessage(
+        error instanceof Error ? error.message : 'Could not delete student',
+      );
     }
   }
 
@@ -118,30 +154,60 @@ export default function StudentDashboard() {
                     <th>STUDENT</th>
                     <th>AGE</th>
                     <th>COURSE</th>
+                    <th>ACTION</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {students.map((student, index) => (
-                    <tr key={student.email}>
-                      <td>
-                        <div className="student-cell">
-                          <span className={`student-avatar avatar-${index % 5}`}>
-                            {student.name.charAt(0)}
-                          </span>
-                          <span>
-                            <strong>{student.name}</strong>
-                            <small>{student.email}</small>
-                          </span>
-                        </div>
-                      </td>
-                      <td>
-                        {student.age} <span className="muted">yrs</span>
-                      </td>
-                      <td>
-                        <span className="course-pill">{student.course}</span>
+                  {isLoadingStudents ? (
+                    <tr>
+                      <td className="empty-state" colSpan={4}>
+                        Loading students...
                       </td>
                     </tr>
-                  ))}
+                  ) : studentListError ? (
+                    <tr>
+                      <td className="empty-state" colSpan={4}>
+                        {studentListError}
+                      </td>
+                    </tr>
+                  ) : students.length === 0 ? (
+                    <tr>
+                      <td className="empty-state" colSpan={4}>
+                        No students added yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    students.map((student, index) => (
+                      <tr key={student.email}>
+                        <td>
+                          <div className="student-cell">
+                            <span className={`student-avatar avatar-${index % 5}`}>
+                              {student.name.charAt(0)}
+                            </span>
+                            <span>
+                              <strong>{student.name}</strong>
+                              <small>{student.email}</small>
+                            </span>
+                          </div>
+                        </td>
+                        <td>
+                          {student.age} <span className="muted">yrs</span>
+                        </td>
+                        <td>
+                          <span className="course-pill">{student.course}</span>
+                        </td>
+                        <td>
+                          <button
+                            className="delete-button"
+                            type="button"
+                            onClick={() => handleDeleteStudent(student._id)}
+                          >
+                            Delete
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
@@ -208,9 +274,10 @@ export default function StudentDashboard() {
                   />
                 </label>
               </div>
-              <button className="submit-button" type="submit">
+              <button className="submit-button" type="submit" disabled={isSubmitting}>
                 {/* click করলে form submit করে */}
-                Add student<span aria-hidden="true">↗</span>
+                {isSubmitting ? 'Adding...' : 'Add student'}
+                <span aria-hidden="true">{isSubmitting ? '…' : '↗'}</span>
               </button>
               <p className="form-footnote">
                 <span>✳</span> All fields are required

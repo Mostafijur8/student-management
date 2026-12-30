@@ -10,3 +10,16 @@ export async function getStudents(): Promise<Student[]> {
 
   return response.json(); // পাওয়া JSON student list হিসেবে ফেরত দেয়
 }
+
+// Backend-এর DELETE /api/students/:id endpoint দিয়ে student মুছে ফেলে
+export async function deleteStudent(id: string): Promise<void> {
+  const response = await fetch(`http://localhost:5000/api/students/${id}`, {
+    method: 'DELETE',
+  });
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(result.message || 'Could not delete student');
+  }
+}
