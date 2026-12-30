@@ -6,9 +6,26 @@ const router = Router(); // student-এর route-গুলো রাখার �
 // POST /api/students এলে নতুন student যোগ করার কাজ করে
 router.post('/', async (req, res) => {
   try {
+    // একই email আগে থেকে থাকলে database-এ save করার আগেই request থামায়
+    const email = typeof req.body.email === 'string' ? req.body.email.trim() : '';
+    const existingStudent = email ? await Student.exists({ email }) : null;
+    if (existingStudent) {
+      return res.status(409).json({ message: 'Email already exists' });
+    }
+
     const student = await Student.create(req.body); // request body-এর তথ্য MongoDB-তে save করে
     res.status(201).json(student); // তৈরি হওয়া student-কে 201 status দিয়ে ফেরত পাঠায়
   } catch (error) {
+    // MongoDB duplicate key error হলে একই email দিয়ে আরেকটি student তৈরি হতে দেয় না
+    if (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === 11000
+    ) {
+      return res.status(409).json({ message: 'Email already exists' });
+    }
+
     const message =
       error instanceof Error ? error.message : 'Could not create student'; // error object থাকলে তার message নেয়
 
