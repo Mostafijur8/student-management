@@ -1,7 +1,7 @@
 'use client'; // এই ফাইলে React-এর client-side state ও event ব্যবহার হবে
 
 import { useEffect, useState, type FormEvent } from 'react'; // useState state রাখে; FormEvent form submit event-এর type
-import { deleteStudent, getStudents } from '@/lib/studentApi'; // student list আনা এবং delete করার API function
+import { deleteStudent, getStudents, updateStudent } from '@/lib/studentApi'; // student-এর GET, PATCH, DELETE API function
 import type { Student, StudentForm } from '@/types/student'; // আলাদা ফাইলের form data type import করে
 
 export default function StudentDashboard() {
@@ -9,6 +9,7 @@ export default function StudentDashboard() {
   const [isLoadingStudents, setIsLoadingStudents] = useState(true);
   const [studentListError, setStudentListError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [editingStudentId, setEditingStudentId] = useState<string | null>(null);
   // form-এর প্রতিটি input-এর বর্তমান মান এখানে রাখা হয়
   const [form, setForm] = useState<StudentForm>({ name: '', email: '', age: '', course: '' });
   const [successMessage, setSuccessMessage] = useState('');
@@ -33,7 +34,9 @@ export default function StudentDashboard() {
 
     // List-এ একই email থাকলে POST request না পাঠিয়ে এখানেই থামায়
     const emailAlreadyExists = students.some(
-      (student) => student.email.trim().toLowerCase() === form.email.trim().toLowerCase(),
+      (student) =>
+        student._id !== editingStudentId &&
+        student.email.trim().toLowerCase() === form.email.trim().toLowerCase(),
     );
     if (emailAlreadyExists) {
       setErrorMessage('Email already exists');
@@ -43,6 +46,20 @@ export default function StudentDashboard() {
     // backend-এর student create endpoint-এ POST request পাঠায়
     setIsSubmitting(true); // POST চলাকালে button disable করে
     try {
+      if (editingStudentId) {
+        const updatedStudent = await updateStudent(editingStudentId, form);
+        setStudents((currentStudents) =>
+          currentStudents.map((student) =>
+            student._id === editingStudentId ? updatedStudent : student,
+          ),
+        );
+        setForm({ name: '', email: '', age: '', course: '' });
+        setEditingStudentId(null);
+        setSuccessMessage('Student updated successfully!');
+        window.setTimeout(() => setSuccessMessage(''), 3000);
+        return;
+      }
+
     const response = await fetch('http://localhost:5000/api/students', {
       method: 'POST', // নতুন student তৈরি করার HTTP method
       headers: {
@@ -68,16 +85,37 @@ export default function StudentDashboard() {
       console.log('Student added successfully:', result); // তৈরি হওয়া student console-এ দেখায়
       setStudents((currentStudents) => [result as Student, ...currentStudents]);
       setForm({ name: '', email: '', age: '', course: '' });
+      setEditingStudentId(null);
       setErrorMessage('');
       setSuccessMessage('Student added successfully!');
       window.setTimeout(() => setSuccessMessage(''), 3000);
     }
     } catch (error) {
       console.error('Error adding student:', error);
-      setErrorMessage('Could not connect to the server. Please try again.');
+      setErrorMessage('Could not save student. Check the server and try again.');
     } finally {
       setIsSubmitting(false); // request শেষ হলে button আবার চালু করে
     }
+  }
+
+  // নির্বাচিত student-এর তথ্য form-এ বসিয়ে edit mode চালু করে
+  function handleEditStudent(student: Student) {
+    setEditingStudentId(student._id);
+    setForm({
+      name: student.name,
+      email: student.email,
+      age: String(student.age),
+      course: student.course,
+    });
+    setErrorMessage('');
+    setSuccessMessage('');
+  }
+
+  // Edit বাতিল করে form আবার খালি করে
+  function cancelEdit() {
+    setEditingStudentId(null);
+    setForm({ name: '', email: '', age: '', course: '' });
+    setErrorMessage('');
   }
 
   // Confirmation নিয়ে backend-এ student delete করে এবং UI list update করে
@@ -198,6 +236,13 @@ export default function StudentDashboard() {
                         </td>
                         <td>
                           <button
+                            className="edit-button"
+                            type="button"
+                            onClick={() => handleEditStudent(student)}
+                          >
+                            Edit
+                          </button>
+                          <button
                             className="delete-button"
                             type="button"
                             onClick={() => handleDeleteStudent(student._id)}
@@ -220,8 +265,8 @@ export default function StudentDashboard() {
             <div className="form-heading">
               <span className="form-icon">＋</span>
               <div>
-                <h2>Add a student</h2>
-                <p>Enter the student details below.</p>
+                <h2>{editingStudentId ? 'Edit student' : 'Add a student'}</h2>
+                <p>{editingStudentId ? 'Update the student details below.' : 'Enter the student details below.'}</p>
               </div>
             </div>
             <form onSubmit={handleSubmit}>
@@ -276,9 +321,16 @@ export default function StudentDashboard() {
               </div>
               <button className="submit-button" type="submit" disabled={isSubmitting}>
                 {/* click করলে form submit করে */}
-                {isSubmitting ? 'Adding...' : 'Add student'}
+                {isSubmitting
+                  ? editingStudentId ? 'Updating...' : 'Adding...'
+                  : editingStudentId ? 'Update student' : 'Add student'}
                 <span aria-hidden="true">{isSubmitting ? '…' : '↗'}</span>
               </button>
+              {editingStudentId && (
+                <button className="cancel-edit-button" type="button" onClick={cancelEdit}>
+                  Cancel edit
+                </button>
+              )}
               <p className="form-footnote">
                 <span>✳</span> All fields are required
               </p>

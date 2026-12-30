@@ -1,4 +1,4 @@
-import type { Student } from '@/types/student';
+import type { Student, StudentForm } from '@/types/student';
 
 // Backend-এর GET /api/students endpoint থেকে সব student আনে
 export async function getStudents(): Promise<Student[]> {
@@ -22,4 +22,26 @@ export async function deleteStudent(id: string): Promise<void> {
   if (!response.ok) {
     throw new Error(result.message || 'Could not delete student');
   }
+}
+
+// PATCH request দিয়ে student-এর তথ্য update করে
+export async function updateStudent(id: string, studentData: StudentForm): Promise<Student> {
+  const response = await fetch(`http://localhost:5000/api/students/${id}`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      ...studentData,
+      age: Number(studentData.age),
+    }),
+  });
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(result.message || 'Could not update student');
+  }
+
+  return result as Student;
 }
