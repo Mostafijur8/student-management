@@ -10,6 +10,8 @@ export default function StudentDashboard() {
   const [studentListError, setStudentListError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingStudentId, setEditingStudentId] = useState<string | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedCourse, setSelectedCourse] = useState('all');
   // form-এর প্রতিটি input-এর বর্তমান মান এখানে রাখা হয়
   const [form, setForm] = useState<StudentForm>({ name: '', email: '', age: '', course: '' });
   const [successMessage, setSuccessMessage] = useState('');
@@ -118,6 +120,20 @@ export default function StudentDashboard() {
     setErrorMessage('');
   }
 
+  // Student list-এ থাকা আলাদা course-গুলো dropdown-এর জন্য বের করে
+  const courses = [...new Set(students.map((student) => student.course))].sort();
+
+  // Search text এবং selected course দুটো দিয়েই student list filter করে
+  const filteredStudents = students.filter((student) => {
+    const query = searchTerm.trim().toLowerCase();
+    const matchesSearch =
+      student.name.toLowerCase().includes(query) ||
+      student.email.toLowerCase().includes(query);
+    const matchesCourse = selectedCourse === 'all' || student.course === selectedCourse;
+
+    return matchesSearch && matchesCourse;
+  });
+
   // Confirmation নিয়ে backend-এ student delete করে এবং UI list update করে
   async function handleDeleteStudent(id: string) {
     if (!window.confirm('এই student-কে delete করবে?')) return;
@@ -184,6 +200,29 @@ export default function StudentDashboard() {
                 <h2>Student directory</h2>
                 <p>Your current student records</p>
               </div>
+              <div className="directory-filters">
+                <input
+                  className="directory-search"
+                  type="search"
+                  placeholder="Search name or email"
+                  aria-label="Search students by name or email"
+                  value={searchTerm}
+                  onChange={(event) => setSearchTerm(event.target.value)}
+                />
+                <select
+                  className="course-filter"
+                  aria-label="Filter students by course"
+                  value={selectedCourse}
+                  onChange={(event) => setSelectedCourse(event.target.value)}
+                >
+                  <option value="all">All courses</option>
+                  {courses.map((course) => (
+                    <option key={course} value={course}>
+                      {course}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
             <div className="table-wrap">
               <table>
@@ -214,8 +253,14 @@ export default function StudentDashboard() {
                         No students added yet.
                       </td>
                     </tr>
+                  ) : filteredStudents.length === 0 ? (
+                    <tr>
+                      <td className="empty-state" colSpan={4}>
+                        No students match these filters.
+                      </td>
+                    </tr>
                   ) : (
-                    students.map((student, index) => (
+                    filteredStudents.map((student, index) => (
                       <tr key={student.email}>
                         <td>
                           <div className="student-cell">
@@ -257,7 +302,8 @@ export default function StudentDashboard() {
               </table>
             </div>
             <div className="table-footer">
-              Showing <strong>{students.length}</strong> students
+              Showing <strong>{filteredStudents.length}</strong> of{' '}
+              <strong>{students.length}</strong> students
             </div>
           </section>
 
