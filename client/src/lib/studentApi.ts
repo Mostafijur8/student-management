@@ -1,8 +1,10 @@
 import type { Student, StudentForm } from '@/types/student';
 
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000';
+
 // Backend-এর GET /api/students endpoint থেকে সব student আনে
 export async function getStudents(): Promise<Student[]> {
-  const response = await fetch('http://localhost:5000/api/students');
+  const response = await fetch(`${API_URL}/api/students`);
 
   if (!response.ok) {
     throw new Error('Students আনতে সমস্যা হয়েছে');
@@ -13,7 +15,7 @@ export async function getStudents(): Promise<Student[]> {
 
 // Backend-এর DELETE /api/students/:id endpoint দিয়ে student মুছে ফেলে
 export async function deleteStudent(id: string): Promise<void> {
-  const response = await fetch(`http://localhost:5000/api/students/${id}`, {
+  const response = await fetch(`${API_URL}/api/students/${id}`, {
     method: 'DELETE',
   });
 
@@ -26,7 +28,7 @@ export async function deleteStudent(id: string): Promise<void> {
 
 // PATCH request দিয়ে student-এর তথ্য update করে
 export async function updateStudent(id: string, studentData: StudentForm): Promise<Student> {
-  const response = await fetch(`http://localhost:5000/api/students/${id}`, {
+  const response = await fetch(`${API_URL}/api/students/${id}`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',

@@ -1,7 +1,7 @@
 'use client'; // এই ফাইলে React-এর client-side state ও event ব্যবহার হবে
 
 import { useEffect, useState, type FormEvent } from 'react'; // useState state রাখে; FormEvent form submit event-এর type
-import { deleteStudent, getStudents, updateStudent } from '@/lib/studentApi'; // student-এর GET, PATCH, DELETE API function
+import { API_URL, deleteStudent, getStudents, updateStudent } from '@/lib/studentApi'; // student-এর GET, PATCH, DELETE API function
 import type { Student, StudentForm } from '@/types/student'; // আলাদা ফাইলের form data type import করে
 
 export default function StudentDashboard() {
@@ -62,7 +62,7 @@ export default function StudentDashboard() {
         return;
       }
 
-    const response = await fetch('http://localhost:5000/api/students', {
+    const response = await fetch(`${API_URL}/api/students`, {
       method: 'POST', // নতুন student তৈরি করার HTTP method
       headers: {
         'Content-Type': 'application/json', // request body JSON format-এ আছে জানায়
