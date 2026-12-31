@@ -31,3 +31,5 @@ connectDB() // আগে MongoDB-তে connection শুরু করে
     console.error('Database connection failed:', error.message); // error message terminal-এ দেখায়
     process.exit(1); // failure code দিয়ে application বন্ধ করে
   });
+
+  export default app; // অন্য module-এ import করার জন্য app export করে
